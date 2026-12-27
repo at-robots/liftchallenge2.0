@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VEX V5 Override Scouting — RE-V5RC-26-4636</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-btn-active {
+      background-color: #4f46e5;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(79, 70, 229, 0.3);
+    }
+    .tab-btn-inactive {
+      background-color: #ffffff;
+      color: #475569;
+      border: 1px solid #e2e8f0;
+    }
+    .tab-btn-inactive:hover {
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* Sharp, non-rounded corners everywhere */
+    * {
+      border-radius: 0 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP HEADER -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm">
+          197
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">VEX Override Scouting</h1>
+          <p class="text-[11px] font-medium text-slate-500">Event: RE-V5RC-26-4636 • Clean White Edition</p>
+        </div>
+      </div>
+
+      <!-- NAVIGATION TABS -->
+      <nav class="flex flex-wrap items-center gap-2">
+        <button id="nav-match" type="button" onclick="switchTab('match')" class="tab-btn-active px-3.5 py-2 rounded-xl text-xs font-bold transition-all">
+          Match Scout
+        </button>
+        <button id="nav-pit" type="button" onclick="switchTab('pit')" class="tab-btn-inactive px-3.5 py-2 rounded-xl text-xs font-bold transition-all">
+          Pit Scout
+        </button>
+        <button id="nav-pick" type="button" onclick="switchTab('pick')" class="tab-btn-inactive px-3.5 py-2 rounded-xl text-xs font-bold transition-all">
+          Pick List
+        </button>
+        <button id="nav-team" type="button" onclick="switchTab('team')" class="tab-btn-inactive px-3.5 py-2 rounded-xl text-xs font-bold transition-all">
+          By Team
+        </button>
+        <button id="sync-status-btn" type="button" onclick="pullFromCloud(false)" title="Click to sync now" class="px-2.5 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold transition-colors">
+          Cloud Sync: Connecting...
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-lg transition-all"></div>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-5xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+    <!-- ==================== TAB 1: MATCH SCOUT ==================== -->
+    <div id="tab-match" class="space-y-6">
+      <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-5">
+        <!-- Header & Dropdown -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Match Scout</h2>
+            <p class="text-xs text-slate-500">Pick a match from the dropdown or enter a match number manually.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="match-dropdown" onchange="onSelectMatchDropdown(this.value)" class="px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">-- Select Match (0) --</option>
+            </select>
+            <span id="saved-count-pill" class="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+              0 Saved
+            </span>
+          </div>
+        </div>
+
+        <!-- Match Info Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Match #</label>
+            <input id="m-number" type="text" value="Q1" oninput="autoFillAlliancesForMatch(this.value)" placeholder="e.g. Q1" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div class="sm:col-span-2 flex flex-wrap items-end gap-2">
+            <button type="button" onclick="skipCurrentMatch()" class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition-colors">
+              Skip Match
+            </button>
+            <button type="button" onclick="resetMatchCounters()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">
+              Reset Counters
+            </button>
+            <button type="button" onclick="toggleScheduleImporter()" class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold transition-colors">
+              Import Schedule / Results (.csv)
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Schedule Importer -->
+        <div id="schedule-importer" class="hidden bg-slate-50 border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-bold text-slate-800">Import RE-V5RC-26-4636 Matches (CSV or Copy-Paste from Excel)</p>
+            <button type="button" onclick="toggleScheduleImporter()" class="text-xs font-bold text-slate-500 hover:text-slate-800">Close</button>
+          </div>
+          <p class="text-[11px] text-slate-500">Upload a CSV or paste rows with <strong>Match #, Red 1, Red 2, Blue 1, Blue 2</strong> (comma or tab separated). Saving automatically populates the Match Dropdown and team lists.</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="schedule-file-input" type="file" accept=".csv,.tsv,.txt" onchange="importScheduleFile(event)" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:border file:border-slate-300 file:text-xs file:font-bold file:bg-white file:text-slate-700 hover:file:bg-slate-100" />
+          </div>
+          <textarea id="schedule-paste" rows="4" placeholder="Q1	197S	169A	254X	7700R&#10;Q2	8059Z	123A	456B	789C" class="w-full px-3 py-2 bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:border-indigo-500"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="importScheduleFromText()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+              Populate Matches
+            </button>
+          </div>
+        </div>
+
+        <datalist id="team-datalist"></datalist>
+
+        <!-- 4-Team Individual Scoring Grid (Red 1, Red 2, Blue 1, Blue 2) -->
+        <div id="four-team-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+        <!-- Notes & Save Bar -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+          <input id="m-notes" type="text" placeholder="Quick match notes (optional)..." class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:outline-none focus:border-indigo-500" />
+          <div class="flex items-center gap-3 justify-end">
+            <button type="button" onclick="saveCurrentMatch()" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors">
+              Save All 4 Teams
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Saved Matches Table -->
+      <section class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+        <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Saved Matches</h3>
+          <span id="saved-matches-count" class="text-xs font-mono font-bold text-slate-500">0</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[680px]">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] uppercase text-slate-500 font-bold bg-white">
+                <th class="px-4 py-3">Match</th>
+                <th class="px-3 py-3">Team</th>
+                <th class="px-3 py-3">Alliance</th>
+                <th class="px-3 py-3 text-center">Auto Pins</th>
+                <th class="px-3 py-3 text-center">Auto Toggle</th>
+                <th class="px-3 py-3 text-center">Driver Pins</th>
+                <th class="px-3 py-3 text-center">Total Pins</th>
+                <th class="px-3 py-3 text-center">Driver Toggles</th>
+                <th class="px-3 py-3 text-center">Auto Win</th>
+                <th class="px-3 py-3 text-center">Total Pts</th>
+                <th class="px-3 py-3">Status</th>
+                <th class="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="saved-matches-tbody" class="divide-y divide-slate-100 text-xs bg-white"></tbody>
+          </table>
+        </div>
+        <div id="saved-matches-empty" class="py-10 text-center text-slate-400 text-xs">
+          No matches saved yet. Save or skip a match above and it will appear here immediately.
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 2: PIT SCOUT ==================== -->
+    <div id="tab-pit" class="hidden space-y-6">
+      <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="pb-3 border-b border-slate-100">
+          <h2 class="text-sm font-extrabold text-slate-900">Possible alliance partners</h2>
+          <p class="text-xs text-slate-500">Pit scouting form matching your shared Google Form questions.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+            <label class="block text-xs font-extrabold text-slate-800">Team Name and Number <span class="text-red-500">*</span></label>
+            <input id="pit-team" type="text" placeholder="e.g. 197S - Spartan Robotics" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:border-indigo-500" />
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+            <label class="block text-xs font-extrabold text-slate-800">Can you toggle <span class="text-red-500">*</span></label>
+            <select id="pit-toggle-choice" onchange="togglePitOther()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold focus:outline-none focus:border-indigo-500">
+              <option value="very well">very well</option>
+              <option value="takes more then one try">takes more then one try</option>
+              <option value="no">no</option>
+              <option value="Other">Other:</option>
+            </select>
+            <input id="pit-toggle-other" type="text" placeholder="Other details..." class="hidden w-full mt-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+          <label class="block text-xs font-extrabold text-slate-800">Do you have an autonomous? If you do say what it does? <span class="text-red-500">*</span></label>
+          <textarea id="pit-auto-notes" rows="2" placeholder="Describe their autonomous routine (or 'No')..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+            <label class="block text-xs font-extrabold text-slate-800">Can you score</label>
+            <select id="pit-can-score" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold focus:outline-none focus:border-indigo-500">
+              <option value="">-- Select --</option>
+              <option value="yes">yes</option>
+              <option value="We can, but not very well">We can, but not very well</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+            <label class="block text-xs font-extrabold text-slate-800">What are your strengths?</label>
+            <input id="pit-strengths" type="text" placeholder="e.g. Fast cycle, strong auton..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="clearPitForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">
+            Clear
+          </button>
+          <button type="button" onclick="savePitScout()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors">
+            Save Pit Scout
+          </button>
+        </div>
+      </section>
+
+      <section class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+        <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Pit Scouted Teams</h3>
+          <span id="pit-count" class="text-xs font-mono font-bold text-slate-500">0</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[650px]">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] uppercase text-slate-500 font-bold bg-white">
+                <th class="px-4 py-3">Team</th>
+                <th class="px-3 py-3">Can you toggle</th>
+                <th class="px-3 py-3">Autonomous</th>
+                <th class="px-3 py-3">Can you score</th>
+                <th class="px-3 py-3">Strengths</th>
+                <th class="px-4 py-3 text-right">Edit</th>
+              </tr>
+            </thead>
+            <tbody id="pit-tbody" class="divide-y divide-slate-100 text-xs bg-white"></tbody>
+          </table>
+        </div>
+        <div id="pit-empty" class="py-10 text-center text-slate-400 text-xs">No pit notes yet.</div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 3: PICK LIST ==================== -->
+    <div id="tab-pick" class="hidden space-y-6">
+      <section class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+        <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Alliance Selection — Pick List</h2>
+            <p class="text-xs text-slate-500">Combines your Match Scout averages with your Pit Scout responses.</p>
+          </div>
+          <input id="pick-search" type="text" oninput="renderPickList()" placeholder="Search team #..." class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[820px]">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] uppercase text-slate-500 font-bold bg-white">
+                <th class="px-4 py-3">Team</th>
+                <th class="px-3 py-3 text-center">Matches</th>
+                <th class="px-3 py-3 text-center">Avg Auto Pins</th>
+                <th class="px-3 py-3 text-center">Auto Toggle %</th>
+                <th class="px-3 py-3 text-center">Avg Driver Pins</th>
+                <th class="px-3 py-3 text-center">Avg Total Pins</th>
+                <th class="px-3 py-3 text-center">Avg Driver Toggles</th>
+                <th class="px-3 py-3 text-center">Auto Win %</th>
+                <th class="px-3 py-3 text-center">Avg Total Pts</th>
+                <th class="px-3 py-3">Toggle (Pit)</th>
+                <th class="px-3 py-3">Can Score</th>
+                <th class="px-3 py-3">Strengths</th>
+                <th class="px-4 py-3">Pick Tier</th>
+              </tr>
+            </thead>
+            <tbody id="pick-tbody" class="divide-y divide-slate-100 text-xs bg-white"></tbody>
+          </table>
+        </div>
+        <div id="pick-empty" class="py-10 text-center text-slate-400 text-xs">No teams yet.</div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 4: BY TEAM ==================== -->
+    <div id="tab-team" class="hidden space-y-6">
+      <section class="bg-white border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">All Information Tracked By Team</h2>
+            <p class="text-xs text-slate-500">Pick a team to view combined Match Scout stats, Pit Scout answers, and every match played.</p>
+          </div>
+          <select id="team-detail-select" onchange="renderByTeamView()" class="px-3 py-2 bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-bold focus:outline-none focus:border-indigo-500">
+            <option value="">-- Select Team --</option>
+          </select>
+        </div>
+
+        <div id="team-detail-content" class="space-y-5"></div>
+      </section>
+    </div>
+
+  </main>
+
+  <script>
+    const WORKER_URL = 'https://vex-match-sync.adamptrombello.workers.dev';
+    const STORAGE_KEY = 'vex_override_re_v5rc_26_4636_v1';
+
+    let matches = [];
+    let pitData = {};
+    let isSyncing = false;
+    let lastRenderedSignature = '';
+    let teamsList = [
+      { number: '23184D', name: 'CEC Robo Eagles - Desperado' },
+      { number: '255B', name: 'Norristown Robotics - B' },
+      { number: '197E', name: 'Ethereus' },
+      { number: '2776S', name: 'Silicon: Sunrise' },
+      { number: '197S', name: 'Spartan' },
+      { number: '293Z', name: 'Equinox' },
+      { number: '7518F', name: 'Great Valley HS F' },
+      { number: '17601Z', name: 'LCCS-US' },
+      { number: '7518C', name: 'Great Valley HS C' },
+      { number: '7518D', name: 'Great Valley HS D' },
+      { number: '83561A', name: 'Clovers' },
+      { number: '6121D', name: 'The Pioneers' },
+      { number: '197G', name: 'Genesis' },
+      { number: '7518B', name: 'Great Valley HS B' },
+      { number: '2702R', name: 'Stingray' },
+      { number: '7518E', name: 'Great Valley HS E' },
+      { number: '70852A', name: 'Mechanical Frogs' },
+      { number: '197F', name: 'Freakbob' },
+      { number: '6121E', name: 'The Pioneers' },
+      { number: '6121C', name: 'The Pioneers' },
+      { number: '255A', name: 'Norristown Robotics - A' },
+      { number: '23184E', name: 'CEC Robo Eagles' },
+      { number: '197K', name: 'Kronos' },
+      { number: '23184A', name: 'CEC Robo Eagles - Aloha' },
+      { number: '255H', name: 'Norristown Robotics - HOG RIDAAAAA' },
+      { number: '7518A', name: 'Great Valley HS A' },
+      { number: '197A', name: 'Aegis' },
+      { number: '255C', name: 'Norristown Robotics - C' }
+    ];
+    let scheduleMatches = [
+      { matchNumber: 'Q1', time: '9:30 AM', r1: '23184E', r2: '197A', b1: '7518B', b2: '255C' },
+      { matchNumber: 'Q2', time: '9:35 AM', r1: '255H', r2: '23184A', b1: '2776S', b2: '7518D' },
+      { matchNumber: 'Q3', time: '9:40 AM', r1: '293Z', r2: '17601Z', b1: '7518A', b2: '197E' },
+      { matchNumber: 'Q4', time: '9:45 AM', r1: '197G', r2: '6121C', b1: '6121D', b2: '255A' },
+      { matchNumber: 'Q5', time: '9:50 AM', r1: '2702R', r2: '7518C', b1: '197S', b2: '7518E' },
+      { matchNumber: 'Q6', time: '9:55 AM', r1: '70852A', r2: '197F', b1: '7518F', b2: '6121E' },
+      { matchNumber: 'Q7', time: '10:00 AM', r1: '255B', r2: '83561A', b1: '23184D', b2: '197K' },
+      { matchNumber: 'Q8', time: '10:05 AM', r1: '197G', r2: '23184E', b1: '7518C', b2: '23184A' },
+      { matchNumber: 'Q9', time: '10:10 AM', r1: '7518E', r2: '197E', b1: '7518F', b2: '6121C' },
+      { matchNumber: 'Q10', time: '10:15 AM', r1: '255C', r2: '293Z', b1: '2702R', b2: '255B' },
+      { matchNumber: 'Q11', time: '10:20 AM', r1: '7518A', r2: '6121E', b1: '255H', b2: '6121D' },
+      { matchNumber: 'Q12', time: '10:25 AM', r1: '23184D', r2: '7518B', b1: '70852A', b2: '7518D' },
+      { matchNumber: 'Q13', time: '10:30 AM', r1: '197K', r2: '255A', b1: '197A', b2: '197F' },
+      { matchNumber: 'Q14', time: '10:35 AM', r1: '197S', r2: '2776S', b1: '83561A', b2: '17601Z' },
+      { matchNumber: 'Q15', time: '10:40 AM', r1: '7518F', r2: '7518B', b1: '7518C', b2: '255H' },
+      { matchNumber: 'Q16', time: '10:45 AM', r1: '6121D', r2: '197F', b1: '23184D', b2: '293Z' },
+      { matchNumber: 'Q17', time: '10:50 AM', r1: '255B', r2: '6121C', b1: '2776S', b2: '7518A' },
+      { matchNumber: 'Q18', time: '10:55 AM', r1: '2702R', r2: '6121E', b1: '23184E', b2: '197K' },
+      { matchNumber: 'Q19', time: '11:00 AM', r1: '7518D', r2: '197E', b1: '197A', b2: '83561A' },
+      { matchNumber: 'Q20', time: '11:05 AM', r1: '70852A', r2: '197S', b1: '197G', b2: '255C' },
+      { matchNumber: 'Q21', time: '11:10 AM', r1: '255A', r2: '17601Z', b1: '23184A', b2: '7518E' },
+      { matchNumber: 'Q22', time: '11:15 AM', r1: '7518A', r2: '7518C', b1: '23184D', b2: '197A' },
+      { matchNumber: 'Q23', time: '11:20 AM', r1: '7518F', r2: '2776S', b1: '2702R', b2: '6121D' },
+      { matchNumber: 'Q24', time: '11:25 AM', r1: '23184A', r2: '197K', b1: '7518B', b2: '197E' },
+      { matchNumber: 'Q25', time: '11:30 AM', r1: '7518E', r2: '23184E', b1: '293Z', b2: '70852A' },
+      { matchNumber: 'Q26', time: '11:35 AM', r1: '83561A', r2: '255C', b1: '255A', b2: '255H' },
+      { matchNumber: 'Q27', time: '11:40 AM', r1: '197F', r2: '7518D', b1: '197S', b2: '6121C' },
+      { matchNumber: 'Q28', time: '11:45 AM', r1: '197G', r2: '17601Z', b1: '255B', b2: '6121E' },
+      { matchNumber: 'Q29', time: '12:30 PM', r1: '23184D', r2: '2776S', b1: '197E', b2: '23184E' },
+      { matchNumber: 'Q30', time: '12:35 PM', r1: '255A', r2: '7518A', b1: '197S', b2: '7518B' },
+      { matchNumber: 'Q31', time: '12:40 PM', r1: '7518F', r2: '197K', b1: '255C', b2: '17601Z' },
+      { matchNumber: 'Q32', time: '12:45 PM', r1: '7518E', r2: '6121D', b1: '255B', b2: '7518D' },
+      { matchNumber: 'Q33', time: '12:50 PM', r1: '255H', r2: '2702R', b1: '197F', b2: '197G' },
+      { matchNumber: 'Q34', time: '12:55 PM', r1: '83561A', r2: '7518C', b1: '6121E', b2: '293Z' },
+      { matchNumber: 'Q35', time: '1:00 PM', r1: '197A', r2: '6121C', b1: '23184A', b2: '70852A' },
+      { matchNumber: 'Q36', time: '1:05 PM', r1: '7518F', r2: '7518D', b1: '255A', b2: '23184E' },
+      { matchNumber: 'Q37', time: '1:10 PM', r1: '6121E', r2: '255C', b1: '7518E', b2: '23184D' },
+      { matchNumber: 'Q38', time: '1:15 PM', r1: '23184A', r2: '197F', b1: '7518A', b2: '83561A' },
+      { matchNumber: 'Q39', time: '1:20 PM', r1: '293Z', r2: '197A', b1: '197G', b2: '2776S' },
+      { matchNumber: 'Q40', time: '1:25 PM', r1: '70852A', r2: '6121D', b1: '7518C', b2: '197K' },
+      { matchNumber: 'Q41', time: '1:30 PM', r1: '255B', r2: '197E', b1: '255H', b2: '197S' },
+      { matchNumber: 'Q42', time: '1:35 PM', r1: '7518B', r2: '17601Z', b1: '2702R', b2: '6121C' }
+    ];
+
+    const SLOT_CONFIG = [
+      { id: 'r1', label: 'Red 1', alliance: 'Red', border: 'border-red-200', bg: 'bg-red-50/40', header: 'text-red-700', btn: 'bg-red-100 hover:bg-red-200 text-red-900', chk: 'accent-red-600' },
+      { id: 'r2', label: 'Red 2', alliance: 'Red', border: 'border-red-200', bg: 'bg-red-50/40', header: 'text-red-700', btn: 'bg-red-100 hover:bg-red-200 text-red-900', chk: 'accent-red-600' },
+      { id: 'b1', label: 'Blue 1', alliance: 'Blue', border: 'border-blue-200', bg: 'bg-blue-50/40', header: 'text-blue-700', btn: 'bg-blue-100 hover:bg-blue-200 text-blue-900', chk: 'accent-blue-600' },
+      { id: 'b2', label: 'Blue 2', alliance: 'Blue', border: 'border-blue-200', bg: 'bg-blue-50/40', header: 'text-blue-700', btn: 'bg-blue-100 hover:bg-blue-200 text-blue-900', chk: 'accent-blue-600' }
+    ];
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function computeDataSignature() {
+      const mSig = matches.map(m => `${m.id}:${m.timestamp || 0}`).join('|');
+      const pSig = Object.keys(pitData).sort().map(k => `${k}:${(pitData[k] && pitData[k].timestamp) || 0}`).join('|');
+      return `${mSig}__${pSig}`;
+    }
+
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 text-xs font-bold text-white shadow-lg transition-all ${
+        type === 'error' ? 'bg-red-600' : (type === 'info' ? 'bg-slate-800' : 'bg-emerald-600')
+      }`;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function setSyncStatus(text, ok = true) {
+      const btn = document.getElementById('sync-status-btn');
+      if (!btn) return;
+      btn.textContent = text;
+      btn.className = ok
+        ? 'px-2.5 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold transition-colors'
+        : 'px-2.5 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-bold transition-colors';
+    }
+
+    function saveLocalBackup() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ matches, pitData }));
+      } catch (e) {}
+    }
+
+    function loadLocalBackup() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.matches)) matches = parsed.matches;
+        if (parsed.pitData && typeof parsed.pitData === 'object') pitData = parsed.pitData;
+      } catch (e) {}
+    }
+
+    async function pushRecordsToCloud(records) {
+      saveLocalBackup();
+      if (!WORKER_URL || !records || !records.length) return;
+      try {
+        setSyncStatus('Cloud Sync: Saving...', true);
+        const res = await fetch(WORKER_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ matches: records })
+        });
+        if (!res.ok) {
+          const errText = (await res.text().catch(() => '')).slice(0, 140);
+          throw new Error(`HTTP ${res.status}${errText ? ': ' + errText : ''}`);
+        }
+        setSyncStatus('Live Sync (5s)', true);
+      } catch (err) {
+        setSyncStatus('Offline (Saved Locally)', false);
+        showToast('Cloud save failed: ' + err.message, 'error');
+      }
+    }
+
+    async function pullFromCloud(silent = true) {
+      if (!WORKER_URL || isSyncing) return;
+      isSyncing = true;
+      try {
+        const res = await fetch(WORKER_URL, { cache: 'no-store' });
+        if (!res.ok) {
+          const errText = (await res.text().catch(() => '')).slice(0, 140);
+          throw new Error(`HTTP ${res.status}${errText ? ': ' + errText : ''}`);
+        }
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error('Worker returned non-JSON response (check Worker URL/deployment)');
+        }
+        const rows = (data && Array.isArray(data.matches)) ? data.matches : [];
+
+        const cloudMap = new Map();
+        const cloudPit = {};
+
+        rows.forEach(item => {
+          if (!item || !item.id) return;
+          if (item.recordType === 'pit' || String(item.id).startsWith('pit:')) {
+            const key = String(item.team || String(item.id).replace(/^pit:/, '')).trim().toUpperCase();
+            if (key) cloudPit[key] = { ...item, team: key };
+          } else {
+            cloudMap.set(item.id, item);
+          }
+        });
+
+        // Merge local matches with cloud matches and push any local-only records up
+        const toPush = [];
+        matches.forEach(localItem => {
+          if (!localItem || !localItem.id) return;
+          const cloudItem = cloudMap.get(localItem.id);
+          if (!cloudItem || (localItem.timestamp || 0) > (cloudItem.timestamp || 0)) {
+            cloudMap.set(localItem.id, localItem);
+            toPush.push(localItem);
+          }
+        });
+
+        Object.keys(pitData).forEach(key => {
+          const localPit = pitData[key];
+          if (!localPit) return;
+          const pitId = localPit.id || `pit:${key}`;
+          const existingCloud = cloudPit[key];
+          if (!existingCloud || (localPit.timestamp || 0) > (existingCloud.timestamp || 0)) {
+            const normalized = { ...localPit, id: pitId, recordType: 'pit', matchNumber: 'PIT', team: key };
+            cloudPit[key] = normalized;
+            toPush.push(normalized);
+          }
+        });
+
+        matches = Array.from(cloudMap.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        pitData = cloudPit;
+
+        let pushOk = true;
+        let pushErrMsg = '';
+        if (toPush.length > 0) {
+          try {
+            const pushRes = await fetch(WORKER_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ matches: toPush })
+            });
+            if (!pushRes.ok) {
+              pushOk = false;
+              pushErrMsg = `HTTP ${pushRes.status}`;
+            }
+          } catch (pushErr) {
+            pushOk = false;
+            pushErrMsg = pushErr.message || 'Network error';
+          }
+        }
+
+        // Register any newly synced team numbers for autocomplete
+        let addedTeam = false;
+        matches.forEach(m => {
+          const teamStr = String((m && m.team) || '').trim().toUpperCase();
+          if (m && !m.skipped && teamStr && teamStr !== '—' && !teamsList.some(t => String(t.number || '').toUpperCase() === teamStr)) {
+            teamsList.push({ number: teamStr, name: '' });
+            addedTeam = true;
+          }
+        });
+        if (addedTeam) refreshTeamDatalist();
+
+        saveLocalBackup();
+
+        // Skip DOM re-renders when nothing changed (prevents open dropdowns from snapping shut every 5s)
+        const nextSig = computeDataSignature();
+        const active = document.activeElement;
+        const editingPickSelect = active && active.tagName === 'SELECT' && active.closest('#pick-tbody');
+        if (nextSig !== lastRenderedSignature || !silent) {
+          renderSavedMatchesTable();
+          renderPitTable();
+          if (!editingPickSelect) renderPickList();
+          const teamTab = document.getElementById('tab-team');
+          if (teamTab && !teamTab.classList.contains('hidden')) {
+            renderByTeamView();
+          }
+          lastRenderedSignature = nextSig;
+        }
+
+        if (pushOk) {
+          setSyncStatus('Live Sync (5s)', true);
+          if (!silent) showToast(`Synced ${matches.length} match record(s) with Cloudflare`, 'info');
+        } else {
+          setSyncStatus('Offline (Push Failed)', false);
+          if (!silent) showToast(`Pulled ok, but upload failed (${pushErrMsg})`, 'error');
+        }
+      } catch (err) {
+        setSyncStatus('Offline (Retry)', false);
+        if (!silent) showToast('Sync error: ' + err.message, 'error');
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    function switchTab(tab) {
+      ['match', 'pit', 'pick', 'team'].forEach(t => {
+        const panel = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (panel) panel.classList.toggle('hidden', t !== tab);
+        if (nav) {
+          nav.className = (t === tab ? 'tab-btn-active' : 'tab-btn-inactive') + ' px-3.5 py-2 text-xs font-bold transition-all';
+        }
+      });
+      if (tab === 'pick') renderPickList();
+      if (tab === 'team') renderByTeamView();
+      if (tab === 'pit') renderPitTable();
+    }
+
+    function refreshTeamDatalist() {
+      const dl = document.getElementById('team-datalist');
+      if (!dl) return;
+      dl.innerHTML = teamsList
+        .map(t => `<option value="${escapeHtml(t.number)}">${t.name ? `${escapeHtml(t.number)} — ${escapeHtml(t.name)}` : escapeHtml(t.number)}</option>`)
+        .join('');
+    }
+
+    function renderFourTeamGrid() {
+      const grid = document.getElementById('four-team-grid');
+      if (!grid) return;
+      grid.innerHTML = SLOT_CONFIG.map(s => `
+        <div class="border ${s.border} ${s.bg} p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b ${s.border}">
+            <div class="flex items-center gap-2 flex-1">
+              <span class="text-xs font-extrabold uppercase ${s.header} whitespace-nowrap">${s.label}</span>
+              <input id="${s.id}-team" list="team-datalist" type="text" placeholder="Team #"
+                class="w-full max-w-[140px] px-2.5 py-1.5 bg-white border border-slate-300 text-xs font-mono font-bold text-slate-900 uppercase focus:outline-none focus:border-indigo-500" />
+            </div>
+            <span id="${s.id}-pts" class="px-2.5 py-1 bg-white border border-slate-200 text-xs font-mono font-extrabold text-slate-900">0 pts</span>
+          </div>
+
+          <!-- Autonomous Section -->
+          <div class="bg-white border border-slate-200 p-3 space-y-2.5">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">1. Autonomous (15s)</div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-700">Auto Pins Scored</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="stepField('${s.id}-autoPins', -1)" class="w-7 h-7 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold">-</button>
+                <input id="${s.id}-autoPins" type="number" min="0" value="0" oninput="updateLiveScore()"
+                  class="w-12 h-7 text-center border border-slate-300 text-xs font-mono font-bold text-slate-900" />
+                <button type="button" onclick="stepField('${s.id}-autoPins', 1)" class="w-7 h-7 ${s.btn} border border-slate-300 text-xs font-bold">+</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input id="${s.id}-autoToggle" type="checkbox" onchange="updateLiveScore()" class="w-4 h-4 ${s.chk}" />
+                Toggled in Auto
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input id="${s.id}-autoWin" type="checkbox" onchange="updateLiveScore()" class="w-4 h-4 ${s.chk}" />
+                Auto Win (+12)
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input id="${s.id}-awp" type="checkbox" onchange="updateLiveScore()" class="w-4 h-4 ${s.chk}" />
+                AWP
+              </label>
+            </div>
+          </div>
+
+          <!-- Driver Control Section -->
+          <div class="bg-white border border-slate-200 p-3 space-y-2.5">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">2. Driver Control & Endgame</div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-700">Driver Pins Scored</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="stepField('${s.id}-drvPins', -1)" class="w-7 h-7 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold">-</button>
+                <input id="${s.id}-drvPins" type="number" min="0" value="0" oninput="updateLiveScore()"
+                  class="w-12 h-7 text-center border border-slate-300 text-xs font-mono font-bold text-slate-900" />
+                <button type="button" onclick="stepField('${s.id}-drvPins', 1)" class="w-7 h-7 ${s.btn} border border-slate-300 text-xs font-bold">+</button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-700">Times Toggled (Driver)</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="stepField('${s.id}-toggles', -1)" class="w-7 h-7 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold">-</button>
+                <input id="${s.id}-toggles" type="number" min="0" value="0" oninput="updateLiveScore()"
+                  class="w-12 h-7 text-center border border-slate-300 text-xs font-mono font-bold text-slate-900" />
+                <button type="button" onclick="stepField('${s.id}-toggles', 1)" class="w-7 h-7 ${s.btn} border border-slate-300 text-xs font-bold">+</button>
+              </div>
+            </div>
+            <div class="pt-1">
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input id="${s.id}-endgame" type="checkbox" onchange="updateLiveScore()" class="w-4 h-4 ${s.chk}" />
+                Endgame (+8)
+              </label>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function stepField(inputId, delta) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      const next = Math.max(0, (parseInt(el.value, 10) || 0) + delta);
+      el.value = next;
+      updateLiveScore();
+    }
+
+    function calcScore(m) {
+      const autoPins = parseInt(m.autoPins, 10) || 0;
+      const drvPins = parseInt(m.drvPins, 10) || 0;
+      const pins = (m.autoPins !== undefined || m.drvPins !== undefined)
+        ? (autoPins + drvPins)
+        : (parseInt(m.pins, 10) || 0);
+      const total = (pins * 5) + (m.autoWin ? 12 : 0) + (m.endgame ? 8 : 0);
+      return { autoPins, drvPins, pins, total };
+    }
+
+    function updateLiveScore() {
+      SLOT_CONFIG.forEach(s => {
+        const autoPins = parseInt((document.getElementById(`${s.id}-autoPins`) || {}).value, 10) || 0;
+        const drvPins = parseInt((document.getElementById(`${s.id}-drvPins`) || {}).value, 10) || 0;
+        const autoWin = !!(document.getElementById(`${s.id}-autoWin`) || {}).checked;
+        const endgame = !!(document.getElementById(`${s.id}-endgame`) || {}).checked;
+        const sc = calcScore({ autoPins, drvPins, autoWin, endgame });
+        const badge = document.getElementById(`${s.id}-pts`);
+        if (badge) badge.textContent = `${sc.total} pts`;
+      });
+    }
+
+    function resetMatchCounters() {
+      SLOT_CONFIG.forEach(s => {
+        ['autoPins', 'drvPins', 'toggles'].forEach(f => {
+          const el = document.getElementById(`${s.id}-${f}`);
+          if (el) el.value = 0;
+        });
+        ['autoToggle', 'autoWin', 'awp', 'endgame'].forEach(f => {
+          const el = document.getElementById(`${s.id}-${f}`);
+          if (el) el.checked = false;
+        });
+      });
+      const notesEl = document.getElementById('m-notes');
+      if (notesEl) notesEl.value = '';
+      updateLiveScore();
+    }
+
+    function autoFillAlliancesForMatch(matchNum) {
+      const key = (matchNum || '').trim().toUpperCase();
+      if (!key) return;
+      const idx = scheduleMatches.findIndex(s => s.matchNumber.toUpperCase() === key);
+      if (idx >= 0) {
+        const s = scheduleMatches[idx];
+        document.getElementById('r1-team').value = s.r1 || '';
+        document.getElementById('r2-team').value = s.r2 || '';
+        document.getElementById('b1-team').value = s.b1 || '';
+        document.getElementById('b2-team').value = s.b2 || '';
+        const dd = document.getElementById('match-dropdown');
+        if (dd) dd.value = `sched:${idx}`;
+      }
+    }
+
+    function nextMatchLabel(current) {
+      const m = (current || '').trim().toUpperCase().match(/^([A-Z]*)(\d+)$/);
+      if (!m) return current || 'Q1';
+      return `${m[1]}${parseInt(m[2], 10) + 1}`;
+    }
+
+    function loadMatchIntoForm(id) {
+      const target = matches.find(m => m.id === id);
+      if (!target) return;
+
+      document.getElementById('m-number').value = target.matchNumber || '';
+      resetMatchCounters();
+      autoFillAlliancesForMatch(target.matchNumber);
+
+      if (target.skipped) {
+        showToast(`Loaded skipped match ${target.matchNumber}`, 'info');
+        return;
+      }
+
+      const sameMatch = matches.filter(m => !m.skipped && m.matchNumber === target.matchNumber);
+      const redTeams = sameMatch.filter(m => m.alliance === 'Red');
+      const blueTeams = sameMatch.filter(m => m.alliance === 'Blue');
+
+      const fillSlot = (slotId, rec) => {
+        if (!rec) return;
+        document.getElementById(`${slotId}-team`).value = rec.team || '';
+        document.getElementById(`${slotId}-autoPins`).value = rec.autoPins || 0;
+        document.getElementById(`${slotId}-drvPins`).value = rec.drvPins || 0;
+        document.getElementById(`${slotId}-toggles`).value = rec.toggles || 0;
+        document.getElementById(`${slotId}-autoToggle`).checked = !!rec.autoToggle;
+        document.getElementById(`${slotId}-autoWin`).checked = !!rec.autoWin;
+        document.getElementById(`${slotId}-awp`).checked = !!rec.awp;
+        document.getElementById(`${slotId}-endgame`).checked = !!rec.endgame;
+      };
+
+      const fillAlliance = (slots, recs) => {
+        const used = new Set();
+        recs.forEach(rec => {
+          const teamKey = String(rec.team || '').toUpperCase();
+          let slotId = slots.find(id => !used.has(id) && String(document.getElementById(`${id}-team`).value || '').toUpperCase() === teamKey);
+          if (!slotId) slotId = slots.find(id => !used.has(id));
+          if (slotId) {
+            used.add(slotId);
+            fillSlot(slotId, rec);
+          }
+        });
+      };
+
+      fillAlliance(['r1', 'r2'], redTeams);
+      fillAlliance(['b1', 'b2'], blueTeams);
+      document.getElementById('m-notes').value = target.notes || '';
+      updateLiveScore();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`Loaded ${target.matchNumber} into scout form`, 'info');
+    }
+
+    function saveCurrentMatch() {
+      const matchNumber = (document.getElementById('m-number').value || '').trim().toUpperCase();
+      if (!matchNumber) { showToast('Enter a Match # first', 'error'); return; }
+      const notes = (document.getElementById('m-notes').value || '').trim();
+      const now = Date.now();
+
+      const entries = [];
+      SLOT_CONFIG.forEach((s, idx) => {
+        const team = (document.getElementById(`${s.id}-team`).value || '').trim().toUpperCase();
+        if (!team) return;
+
+        const autoPins = Math.max(0, parseInt(document.getElementById(`${s.id}-autoPins`).value, 10) || 0);
+        const drvPins = Math.max(0, parseInt(document.getElementById(`${s.id}-drvPins`).value, 10) || 0);
+        const toggles = Math.max(0, parseInt(document.getElementById(`${s.id}-toggles`).value, 10) || 0);
+        const autoToggle = !!document.getElementById(`${s.id}-autoToggle`).checked;
+        const autoWin = !!document.getElementById(`${s.id}-autoWin`).checked;
+        const awp = !!document.getElementById(`${s.id}-awp`).checked;
+        const endgame = !!document.getElementById(`${s.id}-endgame`).checked;
+
+        // Skip completely untouched cards so you can focus on specific teams
+        const hasAnyData = autoPins > 0 || drvPins > 0 || toggles > 0 || autoToggle || autoWin || awp || endgame;
+        if (!hasAnyData) return;
+
+        entries.push({
+          id: `${matchNumber}-${team}-${now}-${idx}`,
+          timestamp: now,
+          skipped: false,
+          matchNumber,
+          team,
+          alliance: s.alliance,
+          autoPins,
+          drvPins,
+          pins: autoPins + drvPins,
+          toggles,
+          autoToggle,
+          autoWin,
+          awp,
+          endgame,
+          notes
+        });
+      });
+
+      if (!entries.length) {
+        showToast('Score at least 1 team (or click Skip Match)', 'error');
+        return;
+      }
+
+      const savedRecords = [];
+      entries.forEach(record => {
+        const existingIdx = matches.findIndex(m => m.matchNumber === record.matchNumber && m.team === record.team);
+        if (existingIdx >= 0) {
+          const updated = { ...record, id: matches[existingIdx].id };
+          matches[existingIdx] = updated;
+          savedRecords.push(updated);
+        } else {
+          matches.unshift(record);
+          savedRecords.push(record);
+        }
+        if (!teamsList.some(t => t.number === record.team)) {
+          teamsList.push({ number: record.team, name: '' });
+        }
+      });
+
+      refreshTeamDatalist();
+      renderSavedMatchesTable();
+      renderPickList();
+      pushRecordsToCloud(savedRecords);
+      showToast(`Saved ${entries.length} scouted team(s) for ${matchNumber}`);
+      const nextMatch = nextMatchLabel(matchNumber);
+      document.getElementById('m-number').value = nextMatch;
+      resetMatchCounters();
+      autoFillAlliancesForMatch(nextMatch);
+    }
+
+    function skipCurrentMatch() {
+      const matchNumber = (document.getElementById('m-number').value || '').trim().toUpperCase();
+      if (!matchNumber) { showToast('Enter a Match # to skip', 'error'); return; }
+
+      const skipRecord = {
+        id: `skip-${matchNumber}-${Date.now()}`,
+        timestamp: Date.now(),
+        skipped: true,
+        matchNumber,
+        team: '—',
+        alliance: '—',
+        autoPins: 0, drvPins: 0, pins: 0, toggles: 0, autoToggle: false, autoWin: false, awp: false,
+        endgame: false, notes: 'Skipped'
+      };
+      matches.unshift(skipRecord);
+
+      renderSavedMatchesTable();
+      pushRecordsToCloud([skipRecord]);
+      showToast(`Skipped ${matchNumber}`, 'info');
+      const nextMatch = nextMatchLabel(matchNumber);
+      document.getElementById('m-number').value = nextMatch;
+      resetMatchCounters();
+      autoFillAlliancesForMatch(nextMatch);
+    }
+
+    function refreshMatchDropdown() {
+      const sel = document.getElementById('match-dropdown');
+      if (!sel) return;
+      const current = sel.value;
+      const schedOpts = scheduleMatches.map((s, idx) => ({
+        value: `sched:${idx}`,
+        label: `${s.matchNumber} — R: ${s.r1}/${s.r2} vs B: ${s.b1}/${s.b2} (Schedule)`
+      }));
+      const savedOpts = matches.map(m => ({
+        value: m.id,
+        label: m.skipped ? `${m.matchNumber} (Skipped)` : `${m.matchNumber} — ${m.team} (${calcScore(m).total} pts)`
+      }));
+      const options = [...schedOpts, ...savedOpts];
+      sel.innerHTML = `<option value="">-- Select Match (${options.length}) --</option>` +
+        options.map(o => `<option value="${escapeHtml(o.value)}" ${o.value === current ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+    }
+
+    function onSelectMatchDropdown(val) {
+      if (!val) return;
+      if (val.startsWith('sched:')) {
+        const s = scheduleMatches[parseInt(val.split(':')[1], 10)];
+        if (!s) return;
+        document.getElementById('m-number').value = s.matchNumber || '';
+        document.getElementById('r1-team').value = s.r1 || '';
+        document.getElementById('r2-team').value = s.r2 || '';
+        document.getElementById('b1-team').value = s.b1 || '';
+        document.getElementById('b2-team').value = s.b2 || '';
+        resetMatchCounters();
+        showToast(`Loaded ${s.matchNumber} teams from schedule`, 'info');
+      } else {
+        loadMatchIntoForm(val);
+      }
+    }
+
+    function toggleScheduleImporter() {
+      document.getElementById('schedule-importer').classList.toggle('hidden');
+    }
+
+    function importScheduleFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById('schedule-paste').value = e.target.result || '';
+        importScheduleFromText();
+      };
+      reader.readAsText(file);
+    }
+
+    function importScheduleFromText() {
+      const raw = (document.getElementById('schedule-paste').value || '').trim();
+      if (!raw) { showToast('Paste match rows or upload a CSV first', 'error'); return; }
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const added = [];
+      lines.forEach(line => {
+        const parts = (line.includes('\t') ? line.split('\t') : line.split(',')).map(p => p.replace(/^"|"$/g, '').trim());
+        if (parts.length < 5) return;
+        const matchNumber = parts[0].toUpperCase();
+        if (matchNumber === 'MATCH' || matchNumber === 'MATCH #' || matchNumber === 'NAME') return;
+        const [r1, r2, b1, b2] = [parts[1], parts[2], parts[3], parts[4]].map(t => (t || '').toUpperCase());
+        added.push({ matchNumber, r1, r2, b1, b2 });
+        [r1, r2, b1, b2].forEach(t => {
+          if (t && !teamsList.some(x => x.number === t)) teamsList.push({ number: t, name: '' });
+        });
+      });
+      if (!added.length) { showToast('No valid rows found (need Match, R1, R2, B1, B2)', 'error'); return; }
+      scheduleMatches = added;
+      refreshTeamDatalist();
+      refreshMatchDropdown();
+      renderPickList();
+      document.getElementById('schedule-importer').classList.add('hidden');
+      showToast(`Populated ${added.length} matches into the dropdown`);
+    }
+
+    function renderSavedMatchesTable() {
+      document.getElementById('saved-matches-count').textContent = matches.length;
+      document.getElementById('saved-count-pill').textContent = `${matches.length} Saved`;
+      const tbody = document.getElementById('saved-matches-tbody');
+      const empty = document.getElementById('saved-matches-empty');
+      refreshMatchDropdown();
+
+      if (!matches.length) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      tbody.innerHTML = matches.map(m => {
+        const sc = calcScore(m);
+        const badge = m.skipped
+          ? '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[10px]">Skipped</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">Saved</span>';
+        const allClass = m.alliance === 'Red' ? 'text-red-600 font-bold' : (m.alliance === 'Blue' ? 'text-blue-600 font-bold' : 'text-slate-500');
+        return `
+        <tr class="hover:bg-slate-50 transition-colors">
+          <td class="px-4 py-3 font-mono font-bold text-slate-900">${escapeHtml(m.matchNumber)}</td>
+          <td class="px-3 py-3 font-mono font-bold text-slate-800">${escapeHtml(m.team)}</td>
+          <td class="px-3 py-3 ${allClass}">${escapeHtml(m.alliance)}</td>
+          <td class="px-3 py-3 text-center font-mono font-bold text-indigo-700">${m.skipped ? '—' : sc.autoPins}</td>
+          <td class="px-3 py-3 text-center font-bold ${m.autoToggle ? 'text-emerald-700' : 'text-slate-400'}">${m.skipped ? '—' : (m.autoToggle ? 'Yes' : 'No')}</td>
+          <td class="px-3 py-3 text-center font-mono font-bold text-slate-700">${m.skipped ? '—' : sc.drvPins}</td>
+          <td class="px-3 py-3 text-center font-mono font-bold text-slate-900">${m.skipped ? '—' : sc.pins}</td>
+          <td class="px-3 py-3 text-center font-mono font-bold text-emerald-700">${m.skipped ? '—' : (m.toggles || 0)}</td>
+          <td class="px-3 py-3 text-center font-bold ${m.autoWin ? 'text-indigo-700' : 'text-slate-400'}">${m.skipped ? '—' : (m.autoWin ? 'Yes' : 'No')}</td>
+          <td class="px-3 py-3 text-center font-mono text-slate-900 font-extrabold">${m.skipped ? '—' : sc.total}</td>
+          <td class="px-3 py-3">${badge}</td>
+          <td class="px-4 py-3 text-right">
+            <button type="button" data-id="${escapeHtml(m.id)}" onclick="loadMatchIntoForm(this.dataset.id)" class="px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] transition-colors">Bring Up</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ==================== PIT SCOUT ACTIONS ====================
+    function togglePitOther() {
+      const choice = document.getElementById('pit-toggle-choice').value;
+      document.getElementById('pit-toggle-other').classList.toggle('hidden', choice !== 'Other');
+    }
+
+    function clearPitForm() {
+      document.getElementById('pit-team').value = '';
+      document.getElementById('pit-toggle-choice').value = 'very well';
+      document.getElementById('pit-toggle-other').value = '';
+      document.getElementById('pit-toggle-other').classList.add('hidden');
+      document.getElementById('pit-auto-notes').value = '';
+      document.getElementById('pit-can-score').value = '';
+      document.getElementById('pit-strengths').value = '';
+    }
+
+    function savePitScout() {
+      const team = (document.getElementById('pit-team').value || '').trim().toUpperCase();
+      const toggleChoice = document.getElementById('pit-toggle-choice').value;
+      const toggleOther = (document.getElementById('pit-toggle-other').value || '').trim();
+      const autoNotes = (document.getElementById('pit-auto-notes').value || '').trim();
+      const canScore = document.getElementById('pit-can-score').value;
+      const strengths = (document.getElementById('pit-strengths').value || '').trim();
+      if (!team) { showToast('Enter Team Name and Number', 'error'); return; }
+      if (!autoNotes) { showToast('Enter autonomous info (or "No")', 'error'); return; }
+
+      const existing = pitData[team] || {};
+      const pitRecord = {
+        ...existing,
+        id: `pit:${team}`,
+        recordType: 'pit',
+        matchNumber: 'PIT',
+        timestamp: Date.now(),
+        team,
+        toggleChoice,
+        toggleOther,
+        autoNotes,
+        canScore,
+        strengths
+      };
+      pitData[team] = pitRecord;
+
+      const numOnly = team.split(/[\s-]/)[0];
+      if (numOnly && !teamsList.some(t => t.number.toUpperCase() === numOnly)) {
+        teamsList.push({ number: numOnly, name: '' });
+        refreshTeamDatalist();
+      }
+
+      renderPitTable();
+      renderPickList();
+      pushRecordsToCloud([pitRecord]);
+      showToast(`Saved pit scout for ${team}`);
+      clearPitForm();
+    }
+
+    function loadPitIntoForm(teamKey) {
+      const p = pitData[teamKey];
+      if (!p) return;
+      document.getElementById('pit-team').value = p.team || teamKey;
+      document.getElementById('pit-toggle-choice').value = p.toggleChoice || 'very well';
+      document.getElementById('pit-toggle-other').value = p.toggleOther || '';
+      togglePitOther();
+      document.getElementById('pit-auto-notes').value = p.autoNotes || '';
+      document.getElementById('pit-can-score').value = p.canScore || '';
+      document.getElementById('pit-strengths').value = p.strengths || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`Loaded ${teamKey}`, 'info');
+    }
+
+    function renderPitTable() {
+      const tbody = document.getElementById('pit-tbody');
+      const empty = document.getElementById('pit-empty');
+      const count = document.getElementById('pit-count');
+      if (!tbody || !empty) return;
+
+      const keys = Object.keys(pitData).filter(k => {
+        const p = pitData[k];
+        return p && (p.autoNotes || p.toggleChoice || p.canScore || p.strengths);
+      }).sort();
+
+      if (count) count.textContent = keys.length;
+      if (!keys.length) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      tbody.innerHTML = keys.map(k => {
+        const p = pitData[k];
+        const toggleText = p.toggleChoice === 'Other' ? (p.toggleOther || 'Other') : (p.toggleChoice || '—');
+        return `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-mono font-bold text-slate-900">${escapeHtml(p.team || k)}</td>
+          <td class="px-3 py-3 text-slate-700">${escapeHtml(toggleText)}</td>
+          <td class="px-3 py-3 text-slate-700">${escapeHtml(p.autoNotes || '—')}</td>
+          <td class="px-3 py-3 font-semibold text-emerald-700">${escapeHtml(p.canScore || '—')}</td>
+          <td class="px-3 py-3 text-slate-600">${escapeHtml(p.strengths || '—')}</td>
+          <td class="px-4 py-3 text-right">
+            <button type="button" data-team="${escapeHtml(k)}" onclick="loadPitIntoForm(this.dataset.team)" class="px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px]">Edit</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ==================== PICK LIST ====================
+    function setTeamTier(teamKey, tier) {
+      const existing = pitData[teamKey] || {
+        team: teamKey, toggleChoice: '', toggleOther: '', autoNotes: '', canScore: '', strengths: ''
+      };
+      const updated = {
+        ...existing,
+        id: `pit:${teamKey}`,
+        recordType: 'pit',
+        matchNumber: 'PIT',
+        timestamp: Date.now(),
+        team: teamKey,
+        tier
+      };
+      pitData[teamKey] = updated;
+      pushRecordsToCloud([updated]);
+      showToast(`Updated ${teamKey} tier to ${tier || 'Unranked'}`, 'info');
+    }
+
+    function renderPickList() {
+      const tbody = document.getElementById('pick-tbody');
+      const empty = document.getElementById('pick-empty');
+      if (!tbody || !empty) return;
+
+      const q = ((document.getElementById('pick-search') || {}).value || '').trim().toUpperCase();
+      const allKeys = Array.from(new Set([
+        ...teamsList.map(t => (t.number || '').toUpperCase()),
+        ...Object.keys(pitData),
+        ...matches.filter(m => !m.skipped && m.team && m.team !== '—').map(m => m.team.toUpperCase())
+      ])).filter(k => k && (!q || k.includes(q))).sort();
+
+      if (!allKeys.length) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      tbody.innerHTML = allKeys.map(key => {
+        const ms = matches.filter(m => !m.skipped && (m.team || '').toUpperCase() === key);
+        const mp = ms.length;
+        const avgAutoPins = mp ? (ms.reduce((s, m) => s + calcScore(m).autoPins, 0) / mp).toFixed(1) : '—';
+        const autoTogglePct = mp ? ((ms.filter(m => m.autoToggle).length / mp) * 100).toFixed(0) + '%' : '—';
+        const avgDrvPins = mp ? (ms.reduce((s, m) => s + calcScore(m).drvPins, 0) / mp).toFixed(1) : '—';
+        const avgTotalPins = mp ? (ms.reduce((s, m) => s + calcScore(m).pins, 0) / mp).toFixed(1) : '—';
+        const avgDrvToggles = mp ? (ms.reduce((s, m) => s + (m.toggles || 0), 0) / mp).toFixed(1) : '—';
+        const autoWinPct = mp ? ((ms.filter(m => m.autoWin).length / mp) * 100).toFixed(0) + '%' : '—';
+        const avgPts = mp ? (ms.reduce((s, m) => s + calcScore(m).total, 0) / mp).toFixed(1) : '—';
+        const p = pitData[key] || {};
+        const toggleText = p.toggleChoice === 'Other' ? (p.toggleOther || 'Other') : (p.toggleChoice || '—');
+
+        return `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-mono font-bold text-slate-900">${escapeHtml(key)}</td>
+          <td class="px-3 py-3 text-center font-mono text-slate-700">${mp}</td>
+          <td class="px-3 py-3 text-center font-mono font-bold text-indigo-700">${avgAutoPins}</td>
+          <td class="px-3 py-3 text-center font-bold text-emerald-700">${autoTogglePct}</td>
+          <td class="px-3 py-3 text-center font-mono text-slate-700">${avgDrvPins}</td>
+          <td class="px-3 py-3 text-center font-mono font-bold text-slate-900">${avgTotalPins}</td>
+          <td class="px-3 py-3 text-center font-mono font-bold text-emerald-700">${avgDrvToggles}</td>
+          <td class="px-3 py-3 text-center font-bold text-indigo-700">${autoWinPct}</td>
+          <td class="px-3 py-3 text-center font-mono font-extrabold text-slate-900">${avgPts}</td>
+          <td class="px-3 py-3 text-slate-700">${escapeHtml(toggleText)}</td>
+          <td class="px-3 py-3 font-semibold text-emerald-700">${escapeHtml(p.canScore || '—')}</td>
+          <td class="px-3 py-3 text-slate-600">${escapeHtml(p.strengths || '—')}</td>
+          <td class="px-4 py-3">
+            <select data-team="${escapeHtml(key)}" onchange="setTeamTier(this.dataset.team, this.value)" class="px-2 py-1 bg-white border border-slate-200 text-xs font-bold focus:outline-none focus:border-indigo-500">
+              <option value="" ${!p.tier ? 'selected' : ''}>Unranked</option>
+              <option value="Tier 1" ${p.tier === 'Tier 1' ? 'selected' : ''}>Tier 1</option>
+              <option value="Tier 2" ${p.tier === 'Tier 2' ? 'selected' : ''}>Tier 2</option>
+              <option value="Backup" ${p.tier === 'Backup' ? 'selected' : ''}>Backup</option>
+              <option value="Do Not Pick" ${p.tier === 'Do Not Pick' ? 'selected' : ''}>Do Not Pick</option>
+            </select>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ==================== BY TEAM VIEW ====================
+    function renderByTeamView() {
+      const sel = document.getElementById('team-detail-select');
+      const container = document.getElementById('team-detail-content');
+      if (!sel || !container) return;
+
+      const prev = sel.value;
+      const allKeys = Array.from(new Set([
+        ...teamsList.map(t => t.number.toUpperCase()),
+        ...Object.keys(pitData),
+        ...matches.filter(m => !m.skipped && m.team && m.team !== '—').map(m => m.team.toUpperCase())
+      ])).filter(Boolean).sort();
+
+      sel.innerHTML = `<option value="">-- Select Team (${allKeys.length}) --</option>` +
+        allKeys.map(k => {
+          const info = teamsList.find(t => t.number.toUpperCase() === k);
+          const label = info && info.name ? `${k} — ${info.name}` : k;
+          return `<option value="${escapeHtml(k)}" ${k === prev ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+        }).join('');
+
+      const teamKey = sel.value || allKeys[0] || '';
+      if (!teamKey) {
+        container.innerHTML = `<div class="py-8 text-center text-slate-400 text-xs">No teams available yet.</div>`;
+        return;
+      }
+      if (!sel.value) sel.value = teamKey;
+
+      const ms = matches.filter(m => !m.skipped && (m.team || '').toUpperCase() === teamKey);
+      const mp = ms.length;
+      const sumAutoPins = ms.reduce((s, m) => s + calcScore(m).autoPins, 0);
+      const sumDrvPins = ms.reduce((s, m) => s + calcScore(m).drvPins, 0);
+      const sumPins = sumAutoPins + sumDrvPins;
+      const sumDrvToggles = ms.reduce((s, m) => s + (m.toggles || 0), 0);
+      const autoToggleCount = ms.filter(m => m.autoToggle).length;
+      const autoWinCount = ms.filter(m => m.autoWin).length;
+      const awpCount = ms.filter(m => m.awp).length;
+      const endgameCount = ms.filter(m => m.endgame).length;
+      const avgTotalPts = mp ? ms.reduce((s, m) => s + calcScore(m).total, 0) / mp : 0;
+
+      const p = pitData[teamKey] || {};
+      const toggleText = p.toggleChoice === 'Other' ? (p.toggleOther || 'Other') : (p.toggleChoice || 'Not scouted');
+      const teamInfo = teamsList.find(t => t.number.toUpperCase() === teamKey);
+
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">${escapeHtml(teamKey)}${teamInfo && teamInfo.name ? ` — ${escapeHtml(teamInfo.name)}` : ''}</h3>
+            <p class="text-xs text-slate-500">Pick Tier: <span class="font-bold text-indigo-700">${escapeHtml(p.tier || 'Unranked')}</span></p>
+          </div>
+          <span class="px-3 py-1 bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700">${mp} Match(es) Scouted</span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Avg Auto Pins</div>
+            <div class="text-lg font-mono font-extrabold text-indigo-700">${mp ? (sumAutoPins / mp).toFixed(1) : '—'}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Auto Toggle %</div>
+            <div class="text-lg font-mono font-extrabold text-emerald-700">${mp ? ((autoToggleCount / mp) * 100).toFixed(0) + '%' : '—'}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Avg Driver Pins</div>
+            <div class="text-lg font-mono font-extrabold text-slate-800">${mp ? (sumDrvPins / mp).toFixed(1) : '—'}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Avg Total Pins</div>
+            <div class="text-lg font-mono font-extrabold text-slate-900">${mp ? (sumPins / mp).toFixed(1) : '—'}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Avg Driver Toggles</div>
+            <div class="text-lg font-mono font-extrabold text-emerald-700">${mp ? (sumDrvToggles / mp).toFixed(1) : '—'}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Auto Win %</div>
+            <div class="text-lg font-mono font-extrabold text-indigo-700">${mp ? ((autoWinCount / mp) * 100).toFixed(0) + '%' : '—'}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[10px] font-bold uppercase text-slate-500">AWP / Endgame</div>
+            <div class="text-sm font-mono font-extrabold text-slate-800 pt-1">${mp ? `${awpCount}/${mp} AWP • ${endgameCount}/${mp} EG` : '—'}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 p-3">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Avg Total Pts</div>
+            <div class="text-lg font-mono font-extrabold text-slate-900">${mp ? avgTotalPts.toFixed(1) : '—'}</div>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 p-4 space-y-2">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Pit Scout Info</h4>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div><span class="font-bold text-slate-600">Can you toggle:</span> <span class="text-slate-900 font-semibold">${escapeHtml(toggleText)}</span></div>
+            <div><span class="font-bold text-slate-600">Can you score:</span> <span class="text-emerald-700 font-semibold">${escapeHtml(p.canScore || 'Not scouted')}</span></div>
+            <div class="md:col-span-2"><span class="font-bold text-slate-600">Autonomous:</span> <span class="text-slate-800">${escapeHtml(p.autoNotes || 'Not scouted')}</span></div>
+            <div class="md:col-span-2"><span class="font-bold text-slate-600">Strengths:</span> <span class="text-slate-800">${escapeHtml(p.strengths || 'Not scouted')}</span></div>
+          </div>
+        </div>
+
+        <div class="border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[620px]">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] uppercase text-slate-500 font-bold bg-slate-50">
+                <th class="px-3 py-2.5">Match</th>
+                <th class="px-3 py-2.5">Alliance</th>
+                <th class="px-3 py-2.5 text-center">Auto Pins</th>
+                <th class="px-3 py-2.5 text-center">Auto Toggle</th>
+                <th class="px-3 py-2.5 text-center">Driver Pins</th>
+                <th class="px-3 py-2.5 text-center">Driver Toggles</th>
+                <th class="px-3 py-2.5 text-center">Auto Win</th>
+                <th class="px-3 py-2.5 text-center">Total Pts</th>
+                <th class="px-3 py-2.5">Notes</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-xs bg-white">
+              ${ms.length ? ms.map(m => {
+                const sc = calcScore(m);
+                const allClass = m.alliance === 'Red' ? 'text-red-600 font-bold' : 'text-blue-600 font-bold';
+                return `
+                  <tr>
+                    <td class="px-3 py-2 font-mono font-bold text-slate-900">${escapeHtml(m.matchNumber)}</td>
+                    <td class="px-3 py-2 ${allClass}">${escapeHtml(m.alliance)}</td>
+                    <td class="px-3 py-2 text-center font-mono font-bold text-indigo-700">${sc.autoPins}</td>
+                    <td class="px-3 py-2 text-center font-bold ${m.autoToggle ? 'text-emerald-700' : 'text-slate-400'}">${m.autoToggle ? 'Yes' : 'No'}</td>
+                    <td class="px-3 py-2 text-center font-mono font-bold text-slate-700">${sc.drvPins}</td>
+                    <td class="px-3 py-2 text-center font-mono font-bold text-emerald-700">${m.toggles || 0}</td>
+                    <td class="px-3 py-2 text-center font-bold ${m.autoWin ? 'text-indigo-700' : 'text-slate-400'}">${m.autoWin ? 'Yes' : 'No'}</td>
+                    <td class="px-3 py-2 text-center font-mono font-extrabold text-slate-900">${sc.total}</td>
+                    <td class="px-3 py-2 text-slate-600">${escapeHtml(m.notes || '—')}</td>
+                  </tr>`;
+              }).join('') : `<tr><td colspan="9" class="px-3 py-6 text-center text-slate-400">No matches scouted for ${escapeHtml(teamKey)} yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // Init
+    loadLocalBackup();
+    renderFourTeamGrid();
+    refreshTeamDatalist();
+    refreshMatchDropdown();
+    onSelectMatchDropdown('sched:0');
+    updateLiveScore();
+    renderSavedMatchesTable();
+    renderPitTable();
+    pullFromCloud(true);
+    setInterval(() => pullFromCloud(true), 5000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) pullFromCloud(true);
+    });
+  </script>
+</body>
+</html>
